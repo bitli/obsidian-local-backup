@@ -30,12 +30,15 @@ interface LocalBackupPluginSettings {
 	showRibbonIcon: boolean;
 	showConsoleLog: boolean;
 	showNotifications: boolean;
-	callingArchiverStatus: boolean;
+	archiverModeValue: string;
 	archiverTypeValue: string;
 	archiveFileTypeValue: string;
 	archiverWinPathValue: string;
 	archiverUnixPathValue: string;
 	excludedDirectoriesValue: string; // Added for excluded directories
+	customScriptWinPathValue: string;
+	customScriptUnixPathValue: string;
+	customScriptArgumentsValue: string;
 }
 
 export class LocalBackupSettingTab extends PluginSettingTab {
@@ -79,7 +82,7 @@ export class LocalBackupSettingTab extends PluginSettingTab {
 		new Setting(containerEl)
 			.setName("Backup once on quit")
 			.setDesc(
-				"Run local backup once on Obsidian quits. Works on `External file archiver backup` toggled."
+				"Run local backup once on Obsidian quits. Works with external archiver and custom script modes."
 			)
 			.addToggle((toggle: ToggleComponent) =>
 				toggle
@@ -164,7 +167,7 @@ export class LocalBackupSettingTab extends PluginSettingTab {
 
 		const fileNameFragment = document.createDocumentFragment();
 		fileNameFragment.appendChild(
-			document.createTextNode("Name of the backup ZIP file.")
+			document.createTextNode("Name of the target archive file or directory.")
 		);
 		fileNameFragment.appendChild(document.createElement("br"));
 		fileNameFragment.appendChild(
@@ -192,7 +195,7 @@ export class LocalBackupSettingTab extends PluginSettingTab {
 		);
 
 		new Setting(containerEl)
-			.setName("File name")
+			.setName("Target name")
 			.setDesc(fileNameFragment)
 			.addText((text: TextComponent) =>
 				text
@@ -206,7 +209,7 @@ export class LocalBackupSettingTab extends PluginSettingTab {
 		new Setting(containerEl)
 			.setName("Excluded directories")
 			.setDesc(
-				"Specify directories to exclude from backup. Use comma-separated list with wildcards (e.g., .git, .trash, node_modules, *.mp4) If `External file archiver backup` turns on, it's recommend to clear this setting and customize your arguments in `Customized arguments`"
+				"Specify directories to exclude from backup. Use comma-separated list with wildcards (e.g., .git, .trash, node_modules, *.mp4) If using external archiver or custom script, it's recommended to clear this setting and customize your arguments in `Customized archiver arguments`"
 			)
 			.addText((text: TextComponent) =>
 				text
@@ -351,20 +354,28 @@ export class LocalBackupSettingTab extends PluginSettingTab {
 		});
 
 		new Setting(containerEl)
-			.setName("External file archiver backup")
+			.setName("Backup method")
 			.setDesc(
-				"If toggled, backups will be created by calling external file archiver. Using 7-Zip is recommended."
+				"Choose how backups are created. Internal ZIP uses built-in compression, External archiver uses installed programs like 7-Zip, and Custom script allows you to run your own backup scripts."
 			)
-			.addToggle((toggle: ToggleComponent) =>
-				toggle
-					.setValue(this.plugin.settings.callingArchiverStatus)
-					.onChange(async (value: boolean) => {
-						this.plugin.settings.callingArchiverStatus = value;
+			.addDropdown((dropDown: DropdownComponent) => {
+				dropDown
+					.addOption("internal", "Use internal ZIP archiver")
+					.addOption("external", "Use external archiver program (select below)")
+					.addOption("script", "Use command script for archiving")
+					.setValue(this.plugin.settings.archiverModeValue)
+					.onChange(async (value: string) => {
+						this.plugin.settings.archiverModeValue = value;
 						await this.plugin.saveSettings();
-					})
-			);
+						// Refresh the display to update enabled/disabled states
+						this.display();
+					});
+			});
 
-		new Setting(containerEl)
+		// Add visual separation for external archiver settings
+		containerEl.createEl("h4", { text: "External Archiver Configuration" });
+
+		const archiverSetting = new Setting(containerEl)
 			.setName("Select file archiver")
 			.setDesc(
 				"The selected archiver must be installed. eg. 7-Zip for Windows, 7-Zip/p7zip for Unix"
@@ -380,8 +391,11 @@ export class LocalBackupSettingTab extends PluginSettingTab {
 						await this.plugin.saveSettings();
 					});
 			});
+		
+		// Enable/disable based on archiver mode
+		archiverSetting.setDisabled(this.plugin.settings.archiverModeValue !== "external");
 
-		new Setting(containerEl)
+		const archiveTypeSetting = new Setting(containerEl)
 			.setName("Select archive file type")
 			.addDropdown((dropDown: DropdownComponent) => {
 				dropDown
@@ -394,8 +408,11 @@ export class LocalBackupSettingTab extends PluginSettingTab {
 						await this.plugin.saveSettings();
 					});
 			});
+		
+		// Enable/disable based on archiver mode
+		archiveTypeSetting.setDisabled(this.plugin.settings.archiverModeValue !== "external");
 
-		new Setting(containerEl)
+		const archiverWinPathSetting = new Setting(containerEl)
 			.setName("File archiver path (Win)")
 			.setDesc(
 				"Full path of Archiver. eg. D:\\software\\7-Zip\\7z.exe. And bz.exe for Bandizip, WinRAR.exe for WinRAR."
@@ -408,8 +425,11 @@ export class LocalBackupSettingTab extends PluginSettingTab {
 						await this.plugin.saveSettings();
 					})
 			);
+		
+		// Enable/disable based on archiver mode
+		archiverWinPathSetting.setDisabled(this.plugin.settings.archiverModeValue !== "external");
 
-		new Setting(containerEl)
+		const archiverUnixPathSetting = new Setting(containerEl)
 			.setName("File archiver path (Unix)")
 			.setDesc("Full path of Archiver. eg. /usr/bin/7z or 7z for Unix.")
 			.addText((text: TextComponent) =>
@@ -420,9 +440,12 @@ export class LocalBackupSettingTab extends PluginSettingTab {
 						await this.plugin.saveSettings();
 					})
 			);
+		
+		// Enable/disable based on archiver mode
+		archiverUnixPathSetting.setDisabled(this.plugin.settings.archiverModeValue !== "external");
 
-		new Setting(containerEl)
-			.setName("Customized arguments")
+		const customizedArchiverArgsSetting = new Setting(containerEl)
+			.setName("Customized archiver arguments")
 			.setDesc(
 				"Add your customized arguments when creating archive files. eg. `-pMySecretPassword` for 7-Zip. For more, read document of your activated archiver."
 			)
@@ -434,6 +457,86 @@ export class LocalBackupSettingTab extends PluginSettingTab {
 						await this.plugin.saveSettings();
 					})
 			);
+		
+		// Enable/disable based on archiver mode - only for external archiver
+		customizedArchiverArgsSetting.setDisabled(this.plugin.settings.archiverModeValue !== "external");
+
+		// Add visual separation for script settings
+		containerEl.createEl("h4", { text: "Script Configuration" });
+
+		const customScriptWinPathSetting = new Setting(containerEl)
+			.setName("Custom executable path (Windows)")
+			.setDesc("On Windows specify an executable shell, for example 'C:\\Program Files\\PowerShell\\7\\pwsh.exe' or 'cmd'. The path of the script itself will be specified in the 'Custom script arguments' field.")
+			.addText((text: TextComponent) =>
+				text
+					.setValue(this.plugin.settings.customScriptWinPathValue)
+					.onChange(async (value: string) => {
+						this.plugin.settings.customScriptWinPathValue = value;
+						await this.plugin.saveSettings();
+					})
+			);
+		
+		// Enable/disable based on archiver mode
+		customScriptWinPathSetting.setDisabled(this.plugin.settings.archiverModeValue !== "script");
+
+		const customScriptUnixPathSetting = new Setting(containerEl)
+			.setName("Custom script path (Unix)")
+			.setDesc("Full path to custom backup script for Unix. eg. /home/user/backup.sh")
+			.addText((text: TextComponent) =>
+				text
+					.setValue(this.plugin.settings.customScriptUnixPathValue)
+					.onChange(async (value: string) => {
+						this.plugin.settings.customScriptUnixPathValue = value;
+						await this.plugin.saveSettings();
+					})
+			);
+		
+		// Enable/disable based on archiver mode
+		customScriptUnixPathSetting.setDisabled(this.plugin.settings.archiverModeValue !== "script");
+
+		const customScriptArgsFragment = document.createDocumentFragment();
+		customScriptArgsFragment.appendChild(
+			document.createTextNode("Arguments to pass to the custom script.")
+		);
+		customScriptArgsFragment.appendChild(document.createElement("br"));
+		customScriptArgsFragment.appendChild(
+			document.createTextNode("Available placeholders:")
+		);
+		customScriptArgsFragment.appendChild(document.createElement("br"));
+		customScriptArgsFragment.appendChild(
+			document.createTextNode("{OUTPUT_DIR} - The output directory for the backup")
+		);
+		customScriptArgsFragment.appendChild(document.createElement("br"));
+		customScriptArgsFragment.appendChild(
+			document.createTextNode("{EXCLUSION} - Comma-separated exclusion patterns")
+		);
+		customScriptArgsFragment.appendChild(document.createElement("br"));
+		customScriptArgsFragment.appendChild(
+			document.createTextNode("{VAULT_PATH} - The path to the vault directory")
+		);
+		customScriptArgsFragment.appendChild(document.createElement("br"));
+		customScriptArgsFragment.appendChild(
+			document.createTextNode("Windows: After cmd, the first argument must be '/c script-path.cmd'. Under PowerShell use '-File script-path.ps1'")
+		);
+		customScriptArgsFragment.appendChild(document.createElement("br"));
+		customScriptArgsFragment.appendChild(
+			document.createTextNode("Default: {OUTPUT_DIR} {VAULT_PATH} {EXCLUSION}")
+		);
+
+		const customScriptArgsSetting = new Setting(containerEl)
+			.setName("Custom script arguments")
+			.setDesc(customScriptArgsFragment)
+			.addText((text: TextComponent) =>
+				text
+					.setValue(this.plugin.settings.customScriptArgumentsValue)
+					.onChange(async (value: string) => {
+						this.plugin.settings.customScriptArgumentsValue = value;
+						await this.plugin.saveSettings();
+					})
+			);
+		
+		// Enable/disable based on archiver mode
+		customScriptArgsSetting.setDisabled(this.plugin.settings.archiverModeValue !== "script");
 
 		new Setting(containerEl).addButton((btn: ButtonComponent) =>
 			btn

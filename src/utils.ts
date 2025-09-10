@@ -353,6 +353,36 @@ export class LocalBackupUtils {
 				});
 				return bandizipPromise;
 
+			case "customScript":
+				const customScriptPromise = new Promise<void>((resolve, reject) => {
+					// Get script arguments and replace placeholders
+					const scriptArgs = this.plugin.settings.customScriptArgumentsValue || "{OUTPUT_DIR} {EXCLUSION}";
+					const exclusionList = excludedPatterns.join(",");
+					
+					// Replace placeholders with actual values
+					const processedArgs = scriptArgs
+						.replace(/{OUTPUT_DIR}/g, `"${backupFilePath}"`)
+						.replace(/{EXCLUSION}/g, `"${exclusionList}"`)
+						.replace(/{VAULT_PATH}/g, `"${vaultPath}"`);
+
+					const command = `"${archiverPath}" ${processedArgs}`;
+						this.log(`command: ${command}`, "log");
+
+					exec(command, (error, stdout, stderr) => {
+						if (error) {
+							this.log(`Failed to create file by Custom Script: ${error.message}`, "error");
+							reject(error);
+						} else {
+								this.log("File created by Custom Script successfully.", "log");
+								if (stdout) {
+									this.log(`Custom Script output: ${stdout}`, "log");
+								}
+							resolve();
+						}
+					});
+				});
+				return customScriptPromise;
+
 			default:
 				break;
 		}

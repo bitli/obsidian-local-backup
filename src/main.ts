@@ -23,7 +23,7 @@ interface LocalBackupPluginSettings {
 	fileNameFormatValue: string;
 	intervalBackupStatus: boolean;
 	backupFrequencyValue: string;
-	callingArchiverStatus: boolean;
+	archiverModeValue: string;
 	archiverTypeValue: string;
 	archiveFileTypeValue: string;
 	archiverWinPathValue: string;
@@ -32,6 +32,9 @@ interface LocalBackupPluginSettings {
 	showNotifications: boolean;
 	excludedDirectoriesValue: string;
 	customizedArguments: string;
+	customScriptWinPathValue: string;
+	customScriptUnixPathValue: string;
+	customScriptArgumentsValue: string;
 }
 
 const DEFAULT_SETTINGS: LocalBackupPluginSettings = {
@@ -47,7 +50,7 @@ const DEFAULT_SETTINGS: LocalBackupPluginSettings = {
 	fileNameFormatValue: getDefaultName(),
 	intervalBackupStatus: false,
 	backupFrequencyValue: "10",
-	callingArchiverStatus: false,
+	archiverModeValue: "internal",
 	archiverTypeValue: "sevenZip",
 	archiveFileTypeValue: "zip",
 	archiverWinPathValue: "",
@@ -56,6 +59,9 @@ const DEFAULT_SETTINGS: LocalBackupPluginSettings = {
 	showNotifications: true,
 	excludedDirectoriesValue: "",
 	customizedArguments: "",
+	customScriptWinPathValue: "",
+	customScriptUnixPathValue: "",
+	customScriptArgumentsValue: "{OUTPUT_DIR} {VAULT_PATH} {EXCLUSION}",
 };
 
 export default class LocalBackupPlugin extends Plugin {
@@ -190,28 +196,50 @@ export default class LocalBackupPlugin extends Plugin {
 			let backupsPerDayValue = "";
 			if (platform === "win32") {
 				savePathValue = this.settings.winSavePathValue;
-				archiverPathValue = this.settings.archiverWinPathValue;
+				if (this.settings.archiverModeValue === "script") {
+					archiverPathValue = this.settings.customScriptWinPathValue;
+				} else {
+					archiverPathValue = this.settings.archiverWinPathValue;
+				}
 			} else if (platform === "linux" || platform === "darwin") {
 				savePathValue = this.settings.unixSavePathValue;
-				archiverPathValue = this.settings.archiverUnixPathValue;
+				if (this.settings.archiverModeValue === "script") {
+					archiverPathValue = this.settings.customScriptUnixPathValue;
+				} else {
+					archiverPathValue = this.settings.archiverUnixPathValue;
+				}
 			}
 			lifecycleValue = this.settings.lifecycleValue;
 			backupsPerDayValue = this.settings.backupsPerDayValue;
 			let backupFilePath = join(savePathValue, backupZipName);
 
-			if (this.settings.callingArchiverStatus) {
-				backupFilePath = join(
-					savePathValue,
-					`${fileNameWithDateValues}.${this.settings.archiveFileTypeValue}`
-				);
-				await this.utils.createFileByArchiver(
-					this.settings.archiverTypeValue,
-					archiverPathValue,
-					this.settings.archiveFileTypeValue,
-					vaultPath,
-					backupFilePath,
-					this.settings.customizedArguments
-				);
+			if (this.settings.archiverModeValue === "external" || this.settings.archiverModeValue === "script") {
+				if (this.settings.archiverModeValue === "script") {
+					// For custom scripts, don't append any extension - let the script handle it
+					backupFilePath = join(savePathValue, fileNameWithDateValues);
+					await this.utils.createFileByArchiver(
+						"customScript",
+						archiverPathValue,
+						this.settings.archiveFileTypeValue,
+						vaultPath,
+						backupFilePath,
+						this.settings.customizedArguments
+					);
+				} else {
+					// For other archivers, append the archive file type extension
+					backupFilePath = join(
+						savePathValue,
+						`${fileNameWithDateValues}.${this.settings.archiveFileTypeValue}`
+					);
+					await this.utils.createFileByArchiver(
+						this.settings.archiverTypeValue,
+						archiverPathValue,
+						this.settings.archiveFileTypeValue,
+						vaultPath,
+						backupFilePath,
+						this.settings.customizedArguments
+					);
+				}
 			} else {
 				await this.utils.createZipByAdmZip(vaultPath, backupFilePath);
 			}
