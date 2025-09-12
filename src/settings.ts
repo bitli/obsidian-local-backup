@@ -528,11 +528,7 @@ export class LocalBackupSettingTab extends PluginSettingTab {
 		);
 		customScriptArgsFragment.appendChild(document.createElement("br"));
 		customScriptArgsFragment.appendChild(
-			document.createTextNode("Windows: If the executable is 'cmd', use argument format like '/c \"\"script.cmd\" {VAULT_PARENT} {VAULT_NAME} {OUTPUT_PATH}\"'")
-		);
-		customScriptArgsFragment.appendChild(document.createElement("br"));
-		customScriptArgsFragment.appendChild(
-			document.createTextNode("Windows: If the executable is a 'PowerShell', use argument format like '-File script-path.ps1 arg1 arg2'")
+			document.createTextNode("Windows: After cmd, the first argument must be '/c script-path.cmd'. Under PowerShell use '-File script-path.ps1'")
 		);
 		customScriptArgsFragment.appendChild(document.createElement("br"));
 		customScriptArgsFragment.appendChild(
