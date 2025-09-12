@@ -353,39 +353,60 @@ export class LocalBackupUtils {
 				});
 				return bandizipPromise;
 
-			case "customScript":
-				const customScriptPromise = new Promise<void>((resolve, reject) => {
-					// Get script arguments and replace placeholders
-					const scriptArgs = this.plugin.settings.customScriptArgumentsValue || "{OUTPUT_DIR} {EXCLUSION}";
-					const exclusionList = excludedPatterns.join(",");
-					
-					// Replace placeholders with actual values
-					const processedArgs = scriptArgs
-						.replace(/{OUTPUT_DIR}/g, `"${backupFilePath}"`)
-						.replace(/{EXCLUSION}/g, `"${exclusionList}"`)
-						.replace(/{VAULT_PATH}/g, `"${vaultPath}"`);
-
-					const command = `"${archiverPath}" ${processedArgs}`;
-						this.log(`command: ${command}`, "log");
-
-					exec(command, (error, stdout, stderr) => {
-						if (error) {
-							this.log(`Failed to create file by Custom Script: ${error.message}`, "error");
-							reject(error);
-						} else {
-								this.log("File created by Custom Script successfully.", "log");
-								if (stdout) {
-									this.log(`Custom Script output: ${stdout}`, "log");
-								}
-							resolve();
-						}
-					});
-				});
-				return customScriptPromise;
-
 			default:
 				break;
 		}
+	}
+
+	/**
+	 * Execute custom script with prepared parameters
+	 * @param scriptPath Path to the script/executable
+	 * @param vaultParent Parent directory of the vault
+	 * @param vaultName Name of the vault directory
+	 * @param vaultPath Full path to the vault
+	 * @param outputDir Output directory path
+	 * @param outputName Output filename (without path)
+	 * @param outputPath Full output path
+	 */
+	async executeCustomScript(
+		scriptPath: string,
+		vaultParent: string,
+		vaultName: string,
+		vaultPath: string,
+		outputDir: string,
+		outputName: string,
+		outputPath: string
+	) {
+		const customScriptPromise = new Promise<void>((resolve, reject) => {
+			// Get script arguments and replace placeholders
+			const scriptArgs = this.plugin.settings.customScriptArgumentsValue || "";
+			
+			// Replace placeholders with actual values
+			const processedArgs = scriptArgs
+				.replace(/{VAULT_PARENT}/g, `"${vaultParent}"`)
+				.replace(/{VAULT_NAME}/g, `"${vaultName}"`)
+				.replace(/{VAULT_PATH}/g, `"${vaultPath}"`)
+				.replace(/{OUTPUT_DIR}/g, `"${outputDir}"`)
+				.replace(/{OUTPUT_NAME}/g, `"${outputName}"`)
+				.replace(/{OUTPUT_PATH}/g, `"${outputPath}"`);
+
+			const command = `"${scriptPath}" ${processedArgs}`;
+			this.log(`command: ${command}`, "log");
+
+			exec(command, (error, stdout, stderr) => {
+				if (error) {
+					this.log(`Failed to create file by Custom Script: ${error.message}`, "error");
+					reject(error);
+				} else {
+					this.log("File created by Custom Script successfully.", "log");
+					if (stdout) {
+						this.log(`Custom Script output: ${stdout}`, "log");
+					}
+					resolve();
+				}
+			});
+		});
+		return customScriptPromise;
 	}
 
 	/**

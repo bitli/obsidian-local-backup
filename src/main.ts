@@ -1,5 +1,5 @@
 import { App, Plugin, addIcon, Notice, Workspace } from "obsidian";
-import { join } from "path";
+import { join, dirname, basename } from "path";
 import { LocalBackupSettingTab } from "./settings";
 import {
 	replaceDatePlaceholdersWithValues,
@@ -61,7 +61,7 @@ const DEFAULT_SETTINGS: LocalBackupPluginSettings = {
 	customizedArguments: "",
 	customScriptWinPathValue: "",
 	customScriptUnixPathValue: "",
-	customScriptArgumentsValue: "{OUTPUT_DIR} {VAULT_PATH} {EXCLUSION}",
+	customScriptArgumentsValue: "",
 };
 
 export default class LocalBackupPlugin extends Plugin {
@@ -217,13 +217,22 @@ export default class LocalBackupPlugin extends Plugin {
 				if (this.settings.archiverModeValue === "script") {
 					// For custom scripts, don't append any extension - let the script handle it
 					backupFilePath = join(savePathValue, fileNameWithDateValues);
-					await this.utils.createFileByArchiver(
-						"customScript",
+					
+					// Prepare script parameters
+					const vaultParent = dirname(vaultPath);
+					const vaultName = basename(vaultPath);
+					const outputDir = savePathValue;
+					const outputName = fileNameWithDateValues;
+					const outputPath = backupFilePath;
+					
+					await this.utils.executeCustomScript(
 						archiverPathValue,
-						this.settings.archiveFileTypeValue,
+						vaultParent,
+						vaultName,
 						vaultPath,
-						backupFilePath,
-						this.settings.customizedArguments
+						outputDir,
+						outputName,
+						outputPath
 					);
 				} else {
 					// For other archivers, append the archive file type extension

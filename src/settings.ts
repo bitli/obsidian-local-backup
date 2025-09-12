@@ -496,7 +496,7 @@ export class LocalBackupSettingTab extends PluginSettingTab {
 
 		const customScriptArgsFragment = document.createDocumentFragment();
 		customScriptArgsFragment.appendChild(
-			document.createTextNode("Arguments to pass to the custom script.")
+			document.createTextNode("Arguments to pass to the custom script or to the program.")
 		);
 		customScriptArgsFragment.appendChild(document.createElement("br"));
 		customScriptArgsFragment.appendChild(
@@ -504,23 +504,39 @@ export class LocalBackupSettingTab extends PluginSettingTab {
 		);
 		customScriptArgsFragment.appendChild(document.createElement("br"));
 		customScriptArgsFragment.appendChild(
-			document.createTextNode("{OUTPUT_DIR} - The output directory for the backup")
+			document.createTextNode("{VAULT_PARENT} - Parent directory containing the vault")
 		);
 		customScriptArgsFragment.appendChild(document.createElement("br"));
 		customScriptArgsFragment.appendChild(
-			document.createTextNode("{EXCLUSION} - Comma-separated exclusion patterns")
+			document.createTextNode("{VAULT_NAME} - Directory name of the vault")
 		);
 		customScriptArgsFragment.appendChild(document.createElement("br"));
 		customScriptArgsFragment.appendChild(
-			document.createTextNode("{VAULT_PATH} - The path to the vault directory")
+			document.createTextNode("{VAULT_PATH} - Full path to the vault directory")
 		);
 		customScriptArgsFragment.appendChild(document.createElement("br"));
 		customScriptArgsFragment.appendChild(
-			document.createTextNode("Windows: After cmd, the first argument must be '/c script-path.cmd'. Under PowerShell use '-File script-path.ps1'")
+			document.createTextNode("{OUTPUT_DIR} - Output directory path")
 		);
 		customScriptArgsFragment.appendChild(document.createElement("br"));
 		customScriptArgsFragment.appendChild(
-			document.createTextNode("Default: {OUTPUT_DIR} {VAULT_PATH} {EXCLUSION}")
+			document.createTextNode("{OUTPUT_NAME} - Target backup filename (without path)")
+		);
+		customScriptArgsFragment.appendChild(document.createElement("br"));
+		customScriptArgsFragment.appendChild(
+			document.createTextNode("{OUTPUT_PATH} - Full output path (may be file or directory)")
+		);
+		customScriptArgsFragment.appendChild(document.createElement("br"));
+		customScriptArgsFragment.appendChild(
+			document.createTextNode("Windows: If the executable is 'cmd', use argument format like '/c \"\"script.cmd\" {VAULT_PARENT} {VAULT_NAME} {OUTPUT_PATH}\"'")
+		);
+		customScriptArgsFragment.appendChild(document.createElement("br"));
+		customScriptArgsFragment.appendChild(
+			document.createTextNode("Windows: If the executable is a 'PowerShell', use argument format like '-File script-path.ps1 arg1 arg2'")
+		);
+		customScriptArgsFragment.appendChild(document.createElement("br"));
+		customScriptArgsFragment.appendChild(
+			document.createTextNode("Exclusions are ignored for scripts.")
 		);
 
 		const customScriptArgsSetting = new Setting(containerEl)
